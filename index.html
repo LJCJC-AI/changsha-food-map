@@ -36,7 +36,8 @@
 .export-credit{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:0 2px 18px;color:var(--muted);font-size:.8rem}
 .export-credit strong{color:var(--green)}
 .author-signature{width:42px;height:auto;vertical-align:middle;color:#18130f}
-.list-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:7px;padding:9px 12px;border-bottom:1px solid var(--line)}.list-toolbar .list-head{padding:0;border:0;white-space:nowrap;font-size:.9rem}.list-toolbar .search{flex:1 1 120px;width:auto;min-width:0;padding:6px 9px;border-radius:8px;font-size:.8rem;background:#f5f8f5}.layer-label{align-self:center;padding:4px 8px;border-radius:12px;background:#fffffff2;color:var(--green);font-size:.8rem;font-weight:600;white-space:nowrap}</style>
+.list-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:7px;padding:9px 12px;border-bottom:1px solid var(--line)}.list-toolbar .list-head{padding:0;border:0;white-space:nowrap;font-size:.9rem}.list-toolbar .search{flex:1 1 120px;width:auto;min-width:0;padding:6px 9px;border-radius:8px;font-size:.8rem;background:#f5f8f5}.layer-label{align-self:center;padding:4px 8px;border-radius:12px;background:#fffffff2;color:var(--green);font-size:.8rem;font-weight:600;white-space:nowrap}.rated-name{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.rating-badge{flex:none;padding:2px 7px;border-radius:6px;background:#edf1f0;color:#30443e;font:600 .75rem/1.4 Inter,"Microsoft YaHei UI",sans-serif;white-space:nowrap}.rating-badge.positive{background:#e1f2e7;color:#236344}.rating-badge.negative{background:#f9e5e4;color:#9b3431}
+</style>
 </head>
 <body>
 <header><div><div class="brand">日刻 · 长沙</div><h1>长沙美食地图</h1></div></header>
@@ -294,7 +295,18 @@ function details(item) {
   const visited = item.HasEaten === true ? '☑ 已去过' : item.HasEaten === false ? '× 没去过' : '';
   const food = !layerCategories.has(group(item)) && item.Category !== '地铁';
   const price = food ? (item.AverageCost > 0 ? '人均 ¥' + item.AverageCost + (item.ManualPrice ? '（手动填写）' : '（高德）') : '人均暂无数据') : '';
-  return [item.Category, price, cinemaFormat(item), item.Rating, visited, !located(item) ? '未定位' : item.Approximate ? '参考位置' : '', item.Address].filter(Boolean).join(' · ');
+  return [item.Category, price, cinemaFormat(item), visited, !located(item) ? '未定位' : item.Approximate ? '参考位置' : '', item.Address].filter(Boolean).join(' · ');
+}
+function appendRatedName(container, name, rating) {
+  const heading = text('span', '', 'rated-name');
+  heading.append(name);
+  if (rating && rating !== '未评级') {
+    const tone = rating === '夯' || rating === '顶级' ? ' positive' : rating === '拉' ? ' negative' : '';
+    const badge = text('span', rating, 'rating-badge' + tone);
+    badge.setAttribute('aria-label', '评级 ' + rating);
+    heading.append(badge);
+  }
+  container.append(heading);
 }
 const filterButtons = ['全部', '未定位', '已去过', ...groups.map(([name]) => name).filter(name => !layerCategories.has(name))].map(name => {
   const button = text('button', name, 'chip');
@@ -356,7 +368,8 @@ function markerFor(item, kind) {
   popupName.tabIndex = 0;
   popupName.addEventListener('click', () => popupName.focus({preventScroll: true}));
   enablePlaceCopy(popupName, item);
-  popup.append(popupName, text('div', details(item)));
+  appendRatedName(popup, popupName, item.Rating);
+  popup.append(text('div', details(item)));
   if (item.Notes) popup.append(text('p', item.Notes, 'popup-note'));
   const info = new maplibregl.Popup({ offset: 16, closeOnClick: true }).setDOMContent(popup);
   trackPopup(info);
@@ -402,12 +415,12 @@ function render() {
     const row = text('button', '', 'place');
     enablePlaceCopy(row, item);
     const distance = nearbyCenter ? ' · 直线 ' + distanceKm(item).toFixed(2) + ' 公里' : '';
-    row.append(text('span', item.Name, 'name'), text('span', details(item) + distance, 'meta'));
+    appendRatedName(row, text('span', item.Name, 'name'), item.Rating);
+    row.append(text('span', details(item) + distance, 'meta'));
     const note = item.Notes ? text('span', item.Notes, 'row-note') : null;
-    if (note) { note.hidden = true; row.append(note); }
+    if (note) row.append(note);
     row.addEventListener('click', () => {
       if (!marker) activePopup?.remove();
-      if (note) note.hidden = !!marker;
       select(item, marker, row);
     });
     renderMarkers.push(() => {
@@ -495,6 +508,5 @@ byId('mall').addEventListener('click', () => { showMalls = !showMalls; render();
 byId('cinema').addEventListener('click', () => { showCinemas = !showCinemas; render(); });
 byId('school').addEventListener('click', () => { showSchools = !showSchools; render(); });
 render();
-
 </script>
 </body></html>
